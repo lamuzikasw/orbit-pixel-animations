@@ -946,6 +946,7 @@ export function prepare(canvas, make, night = false) {
       under = [],
       over = [];
     for (const group of casts(name, clock, variant)) {
+      if (!storyNames.includes(group.name)) continue;
       const scene = story(group.name, group.u);
       const visibility =
         smooth((progress - 0.7) / 0.24) *

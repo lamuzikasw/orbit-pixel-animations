@@ -308,7 +308,19 @@ export function prepare(canvas, make, dark) {
   }
   const moonX = round(w * 0.545),
     moonY = round(h * 0.238);
+  const locationFor = (name) =>
+    ({
+      necromancer: "ghost",
+      spider: "wolf",
+      horseman: "gargoyle",
+      witch: "vampire",
+      swamp: "ghost",
+      golem: "gargoyle",
+      pack: "wolf",
+      king: "vampire",
+    })[name] || name;
   function background(name) {
+    name = locationFor(name);
     const layer = make(w, h);
     c = layer.getContext("2d");
     const [sky, dusk, base, wall, ink, light, lit] = palettes[name];
@@ -564,6 +576,7 @@ export function prepare(canvas, make, dark) {
     rect(x - 1, y - 1, 3, 4, col);
   }
   function atmosphere(t, name, breeze) {
+    name = locationFor(name);
     const col = palettes[name][6],
       ink = palettes[name][4];
     for (let j = 0; j < 40; j++) {
@@ -1797,6 +1810,259 @@ export function prepare(canvas, make, dark) {
       }
     }
   }
+  function battle(name, t, variant) {
+    const y = ground,
+      amber = "#ffce71",
+      cyan = "#74f6ff",
+      red = "#ff5371",
+      violet = "#bd8aff";
+    const k = variant.ending ?? 0;
+    const rise = (a, b) => arc(unit(t, a, b));
+    const hit = 11.6 + k * 0.24;
+    let x = w * (0.24 + 0.085 * sin(t * 1.5)),
+      d = 1,
+      z = 0,
+      weapon = "blade",
+      duck = 0;
+    let bx = w * 0.74,
+      by = y - 24,
+      shade = violet;
+    function model(id, X, Y, dir, size = 1, pose = 0.23) {
+      const sprite = actor(id, dir * 1.12, t * 7, pose, false, 0.7);
+      c.drawImage(
+        sprite,
+        round(X - 30 * size),
+        round(Y - 48 * size),
+        round(62 * size),
+        round(62 * size),
+      );
+    }
+    function enemy(draw) {
+      c.save();
+      c.globalAlpha *= 1 - E(t, hit, hit + 0.6);
+      draw();
+      c.restore();
+    }
+    if (name === "necromancer") {
+      const a = bx - 18;
+      enemy(() => {
+        model(1, bx, y, -1);
+        line(a, y, a, y - 55, "#cb924c", 4);
+        ball(a, y - 57, 6, violet);
+        for (let j = 0; j < 4; j++) {
+          const start = 1.5 + j * 1.9,
+            f = unit(t, start, start + 2.6);
+          if (f <= 0 || f >= 1) continue;
+          const q = mix(bx - 25, x + 20, E(f, 0, 0.79)),
+            b = y + 22 * (1 - E(f, 0, 0.22));
+          c.save();
+          c.beginPath();
+          c.rect(0, 0, w, y);
+          c.clip();
+          rect(q - 6, b - 31, 13, 11, "#e3cfb5");
+          for (let s of [-1, 1]) {
+            rect(q + 3 * s - 1, b - 27, 3, 4, "#352343");
+            line(q, b - 9, q + s * 6 * sin(t * 12), b, "#e3cfb5", 3);
+            line(q, b - 17, q - 13, b - 16 + s * 4, "#e3cfb5", 2);
+          }
+          line(q, b - 22, q, b - 8, "#e3cfb5", 3);
+          for (let i = 0; i < 3; i++)
+            rect(q - 5, b - 19 + 4 * i, 11, 2, "#e3cfb5");
+          c.restore();
+          slash(x, y - 16, 1, swing(t, start + 1.86), amber);
+          burst(q, b - 19, (f - 0.8) * 5, amber, 21, true);
+        }
+      });
+      bx = a;
+      by = y - 57;
+      weapon = t > 10 ? "bow" : "blade";
+    } else if (name === "spider") {
+      bx = w * (0.63 + 0.13 * sin(t));
+      by = 15 + E(t, 0, 2) * 46 + 11 * sin(t * 3);
+      enemy(() => {
+        line(bx, 0, bx, by, "#d1d9ff");
+        for (let s of [-1, 1])
+          for (let i = 0; i < 4; i++) {
+            const a = bx + s * (19 + 5 * i),
+              b = by - 19 + 8 * i + 6 * sin(8 * t + i);
+            line(bx, by, a, b, "#402445", 5);
+            line(a, b, a + s * 8, b + 18, "#a6658c", 3);
+          }
+        oval(bx, by, 18, 14, "#170e29");
+        oval(bx - 5, by - 5, 10, 7, "#502352");
+        for (let j = -1; j < 2; j++) ball(bx + j * 6, by + 4, 2, red);
+        for (let j = 0; j < 8; j++) {
+          const f = E(t, 3, 4 + j * 0.17) * (1 - E(t, 7, 7.4 + j * 0.12));
+          if (f)
+            line(
+              bx,
+              by,
+              mix(bx, x + 12 * sin(j), f),
+              mix(by, y - 4 - j * 4, f),
+              "#d0efff",
+            );
+        }
+      });
+      duck = pulse(t, 4, 5, 7, 8);
+      z = 26 * rise(7, 8.5);
+      slash(x, y - 29, 1, swing(t, 7.15, 0.85), cyan);
+      weapon = t > 9 ? "bow" : "blade";
+    } else if (name === "horseman") {
+      const f = clamp(t / 4 - floor(t / 4)),
+        s = t > 4 && t < 8 ? 1 : -1;
+      bx = mix(s < 0 ? w + 70 : -70, s < 0 ? -70 : w + 70, f);
+      by = y - 30;
+      if (t > 10) bx = mix(bx, w * 0.43, E(t, 10, 10.45));
+      if (t >= 12) bx = w * 0.43;
+      const leap = max(0, 1 - abs(bx - x) / max(80, w * 0.15));
+      z = 60 * leap;
+      d = bx > x ? 1 : -1;
+      enemy(() => {
+        const b = y - 19 + 3 * sin(t * 15);
+        shadow(bx, y, 0, 27);
+        oval(bx, b, 24, 10, "#563346");
+        line(bx + s * 14, b, bx + s * 25, b - 20, "#784352", 11);
+        rect(bx + s * 26 - 9, b - 21, 23, 10, "#291833");
+        for (let j of [-16, -11, 11, 16])
+          line(bx + j, b, bx + j + 10 * sin(t * 15 + j), y, "#20142d", 4);
+        rect(bx - 9, b - 28, 19, 24, "#242036");
+        rect(bx - 11, b - 24, 23, 5, red);
+        line(bx, b - 12, bx + s * 29, b - 38, amber, 3);
+        if (t > 10) line(x + 8, y - 18, bx, b - 18, cyan, 3);
+      });
+    } else if (name === "witch") {
+      bx = w * (0.7 + 0.17 * sin(t * 1.6));
+      by = 39 + 13 * sin(3 * t);
+      enemy(() => {
+        model(1, bx, by + 21, -1, 0.86);
+        line(bx - 30, by + 14, bx + 28, by + 14, amber, 3);
+        for (let j = -2; j <= 2; j++)
+          line(bx + 14, by + 14, bx + 33, by + 14 + j * 3, "#ae6245", 3);
+        for (let j = 0; j < 9; j++)
+          rect(bx - j, by - 26 + j, 2 * j + 2, 2, "#22143d");
+        rect(bx - 14, by - 17, 28, 4, violet);
+      });
+      for (let j = 0; j < 4; j++) {
+        const a = 1 + j * 2.7,
+          b = a + 1.3;
+        projectile(
+          t,
+          a,
+          b,
+          w * (0.7 + 0.17 * sin(a * 1.6)),
+          39 + 13 * sin(a * 3),
+          w * (0.24 + 0.085 * sin(b * 1.5)) + 16,
+          y - 20,
+          red,
+        );
+        projectile(
+          t,
+          b,
+          b + 1.2,
+          w * (0.24 + 0.085 * sin(b * 1.5)) + 16,
+          y - 20,
+          w * (0.7 + 0.17 * sin((b + 1.2) * 1.6)),
+          39 + 13 * sin((b + 1.2) * 3),
+          cyan,
+        );
+        if (abs(t - b) < 0.52) oval(x + 16, y - 20, 5, 20, cyan);
+        contact(x + 16, y - 20, t - b, cyan);
+      }
+    } else if (name === "swamp") {
+      x = w * (0.22 + 0.48 * E(t, 1, 11));
+      bx = w * 0.83;
+      shade = "#5efca6";
+      enemy(() => {
+        oval(bx, y - 8, 32, 24, "#234947");
+        for (let s of [-10, 10]) ball(bx + s, y - 14, 4, shade);
+        for (let j = 0; j < 5; j++) {
+          const a = 1 + j * 2,
+            k = rise(a, a + 2.2),
+            X = w * (0.22 + 0.48 * E(a + 1, 1, 11));
+          z = max(z, 54 * rise(a + 0.16, a + 1.92));
+          for (let i = 0; i < 13 * k; i++)
+            oval(
+              X + sin(t * 5 + i * 0.3) * i,
+              y - i * 3,
+              11 - i * 0.55,
+              5,
+              i % 2 ? "#238874" : "#51b08e",
+            );
+          burst(X, y, (t - a) * 1.8, shade, 27);
+        }
+      });
+    } else if (name === "golem") {
+      shade = amber;
+      by = y - 39;
+      for (let a of [2, 5, 8]) {
+        const f = unit(t, a, a + 1.5);
+        tremor(bx, -1, t - a, 1.5, bx - x);
+        z = max(z, 38 * rise(a + 0.48, a + 1.65));
+        if (f > 0 && f < 1) burst(bx, y, f, amber, 46, true);
+      }
+      enemy(() => {
+        model(3, bx, y, -1, 1.72, 0.24 + 0.52 * abs(sin((t * PI) / 3)));
+        ball(bx, by, 7, amber);
+      });
+      x = mix(x, bx - 16, pulse(t, 9, 11.1, 12, 13));
+      z += 55 * pulse(t, 9.9, 11, 11.5, 12.6);
+    } else if (name === "pack") {
+      shade = cyan;
+      for (let j = 0; j < 3; j++) {
+        const a = 1 + j * 3.1,
+          s = j === 1 ? -1 : 1;
+        const q = mix(s === 1 ? w + 50 : -50, x + s * 35, E(t, a, a + 1.9));
+        if (t >= a && t < a + 3.1) d = s;
+        if (t < a + 3.1)
+          enemy(() => {
+            if (t > a) seal(x + s * 35, y, 0.85, cyan, t, 6);
+            model(2, q, y - 29 * rise(a + 0.9, a + 1.95), -s, 1.12, 0.52);
+            burst(q, y - 14, (t - a - 1.86) * 0.92, cyan, 51);
+            slash(x, y - 19, s, swing(t, a + 1.72, 0.62), amber);
+          });
+      }
+      bx = x + 35;
+      by = y - 17;
+    } else {
+      const flip = pulse(t, 3, 3.3, 6, 6.3);
+      x += flip * w * 0.2;
+      bx = mix(w * 0.7, w * 0.13, flip);
+      d = bx > x ? 1 : -1;
+      by = y - 25 - 28 * pulse(t, 6.2, 7.6, 10, 11);
+      enemy(() => {
+        const scale = 1 + 1.05 * pulse(t, 6.3, 7, 10, 11);
+        wings(bx, by, t, scale);
+        model(1, bx, by + 23, -d, 1.16);
+        for (let j = -1; j <= 1; j++) rect(bx + j * 6, by - 32, 4, 9, amber);
+        for (let i = 0; i < 12; i++)
+          bat(
+            bx + 55 * sin(t * 4 + i),
+            by + 27 * cos(t * 5 + i * 3),
+            t + i,
+            0.78,
+            "#171127",
+          );
+      });
+      c.save();
+      c.globalAlpha *= E(t, 10, 13) * 0.45;
+      rect(0, 0, w, h, "#ffd28d");
+      c.restore();
+      weapon = "lantern";
+      shade = amber;
+    }
+    hunter(x, y, d, t, t * 9, 0.7, duck, weapon, z);
+    if (t >= hit - 1 && t <= hit) {
+      const f = t - hit + 1;
+      ball(
+        mix(x + d * 10, bx, f),
+        mix(y - z - 17, by, f) - 14 * arc(f),
+        4,
+        shade,
+      );
+    }
+    burst(bx, by, (t - hit) / 1.2, shade, variant.rare ? 92 : 55);
+    if (variant.rare) flock(bx, by, -1, t, 1);
+  }
   const scenes = { vampire, wolf: werewolf, ghost: spirit, gargoyle };
   let scene,
     layer,
@@ -1854,7 +2120,8 @@ export function prepare(canvas, make, dark) {
     c.globalAlpha *= E(p, 0.6, 0.91);
     heroAlpha = c.globalAlpha;
     c.globalAlpha *= E(u, 0, 0.82) * (1 - E(u, 13.13, 15));
-    scenes[name](u);
+    if (scenes[name]) scenes[name](u);
+    else battle(name, u, variant);
     c.restore();
     for (let j = 0; j < w / 17; j++) {
       const x = ((j * 103 + 17 * t) % (w + 90)) - 45;

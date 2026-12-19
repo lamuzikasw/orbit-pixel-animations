@@ -1,3 +1,4 @@
+import { additions, linkBag } from "./encounters.js";
 import { project } from "./pixels.js";
 import { effects } from "./effects.js";
 
@@ -76,6 +77,8 @@ export const stories = {
   hunt: ["vampire", "wolf", "ghost", "gargoyle"],
   autumn: ["pile", "boats", "acorn", "pumpkins"],
 };
+for (const [theme, extra] of Object.entries(additions))
+  stories[theme].push(...Object.keys(extra));
 const loads = {
   winter: () => import("./winter.js"),
   spring: () => import("./spring.js"),
@@ -97,11 +100,16 @@ function prepare(mod, season, width, height, dark) {
     cachedPark = undefined;
     return park;
   }
-  return { key, ...project(mod, make, width, height, dark) };
+  return { key, ...project(mod, make, width, height, dark, season) };
 }
 const nextScene = new Map();
 // An interrupted wait must not exhaust the bag before any action is visible.
 const queues = {
+  winter: { bag: [] },
+  spring: { bag: [] },
+  summer: { bag: [] },
+  autumn: { bag: [] },
+  hunt: { bag: [] },
   universe: { bag: [] },
   station: { bag: [] },
   office: { bag: [] },
@@ -115,6 +123,7 @@ function pickStory(season, queue) {
       const j = Math.floor(Math.random() * (i + 1));
       [bag[i], bag[j]] = [bag[j], bag[i]];
     }
+    if (additions[season]) linkBag(bag, queue.last);
     if (bag.at(-1) === queue.last) {
       const j = Math.floor(Math.random() * (bag.length - 1));
       [bag[j], bag[bag.length - 1]] = [bag[bag.length - 1], bag[j]];
@@ -194,13 +203,18 @@ export function mount(
       // Let the departing cast finish their routes while the next group enters.
       if (legDuration && clock - legStart >= legDuration) {
         // Hand off before selecting another story from this theme's bag.
-        if (onBoundary) {onBoundary();return;}
+        if (onBoundary) {
+          onBoundary();
+          return;
+        }
         legStart += legDuration;
         leg++;
       }
       if (slot !== leg) {
         const previous = variant && {
           name: randomName,
+          ending: variant.ending,
+          rare: variant.rare,
           start: legStart - legDuration,
           rate: variant.rate,
         };
@@ -211,7 +225,9 @@ export function mount(
             : queue
               ? pickStory(season, queue)
               : order[leg % order.length];
-        const overlap = ["winter", "spring", "summer", "autumn"].includes(season)
+        const overlap = ["winter", "spring", "summer", "autumn"].includes(
+          season,
+        )
           ? 2.4
           : 0;
         const span = ["station", "office", "plaza"].includes(season)
@@ -223,6 +239,12 @@ export function mount(
             ? 12.8 + Math.random() * 3.6
             : (span - overlap) / rate;
         variant = {
+          ...(additions[season]
+            ? {
+                ending: Math.floor(Math.random() * 3),
+                rare: Math.random() < 0.04,
+              }
+            : {}),
           craft: vessel,
           legStart,
           legDuration,
@@ -264,7 +286,13 @@ export function mount(
       ),
       height = logicalHeight + (logicalHeight % 2),
       logicalWidth = Math.max(
-        season === "office" ? 578 : season === "station" ? 426 : 150,
+        season === "office"
+          ? 578
+          : season === "station"
+            ? 426
+            : season === "universe"
+              ? 150
+              : 390,
         Math.min(1800, Math.round((w * height) / h)),
       );
     const width = logicalWidth + (logicalWidth % 2);

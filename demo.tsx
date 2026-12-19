@@ -1,3 +1,4 @@
+import { additions } from "./seasons/encounters.js";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -94,6 +95,8 @@ const sceneNames = {
   summer: ["Сёрфинг", "Волейбол", "Каяк и дельфин", "Замок из песка"],
   autumn: ["Куча листьев", "Кораблики", "Белка", "Тыквы"],
 };
+for (const [theme, extra] of Object.entries(additions))
+  sceneNames[theme as keyof typeof sceneNames].push(...Object.values(extra));
 const paths = {
   pause: "M8 5v14M16 5v14",
   play: "M7 4v16l13-8z",
@@ -584,12 +587,7 @@ function App() {
       {!off && (
         <section aria-label="Сцены">
           <button aria-pressed={scene === "all"} onClick={() => start()}>
-            {season === "office" ||
-            season === "plaza" ||
-            season === "station" ||
-            season === "universe"
-              ? "Случайно"
-              : "По очереди"}
+            {"Случайно"}
           </button>
           {stories[season].map((id, i) => (
             <button

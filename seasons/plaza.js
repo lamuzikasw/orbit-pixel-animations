@@ -727,7 +727,7 @@ export function prepare(canvas, make, dark) {
           for (let j = 0; j < 6; j++)
             box(mid - 5 + j, y + j, 11 - 2 * j, 1, "#ff4864");
         });
-    } else {
+    } else if (name==="balloons") {
       const x =
         mix(-47, w * 0.41, E(u, 0, 3.9)) + (w * 0.6 + 55) * E(u, 8.9, 12.43);
       person(0, x, lane - 3, 1.12, true, 0.3, "hold", (x, y) => {
