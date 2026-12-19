@@ -1,0 +1,19 @@
+// The animation keeps full world units. The final canvas has one sample per
+// 2 × 2 cell, including during entry and when two casts share the scene.
+export function project(mod, make, width, height, dark) {
+  const w = Math.ceil(width / 2),
+    h = Math.ceil(height / 2);
+  const stage = make(w * 2, h * 2),
+    source = make(w, h);
+  const render = mod.prepare(stage, make, dark);
+  const ctx = source.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalCompositeOperation = "copy";
+  return {
+    source,
+    draw(...args) {
+      render(...args);
+      ctx.drawImage(stage, 0, 0, w, h);
+    },
+  };
+}
