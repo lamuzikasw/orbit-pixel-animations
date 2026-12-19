@@ -1,6 +1,6 @@
 import { carved } from "./finish.js";
 function worker(B, id, pose, mode, arms, g, k) {
-  citizen(B, id, pose, mode, arms, g, k);
+  const joints = citizen(B, id, pose, mode, arms, g, k);
   const q = Number(mode.split(":")[1]) / 12;
   const base = 5.1 + 1.85 * q,
     lean = pose / 12;
@@ -42,6 +42,7 @@ function worker(B, id, pose, mode, arms, g, k) {
     1.22,
     ["ff9e59", "79ead8", "d29aff", "ffdb6c", "92def8", "ffacc3", "adccdf"][id],
   );
+  return joints;
 }
 import { citizen } from "./citizen.js";
 import { models } from "./models.js";
@@ -260,7 +261,7 @@ export function prepare(canvas, make, dark) {
   const day = room(false),
     night = room(true);
   // Desk coordinates use the projected 45-degree axes, scaled to canvas pixels.
-  function desk(i, t, mode) {
+  function desk(i, t, mode, offset = 0) {
     const x = seat(i),
       y = deskY;
     const P = (u, v, z) => [x + u + v, y + 0.5 * (u - v) - z];
@@ -319,7 +320,14 @@ export function prepare(canvas, make, dark) {
     } else if (mode === "layout" || mode === "board") {
       panel(-12, 22, 35, 23, 3, "#58acc1");
       panel(-12, 22, 24, 7, 9, "#fb926c");
-      panel(-3, 22, 24, 14, 9, mode === "layout" ? "#a587ff" : "#e9c966");
+      panel(
+        -3 + offset,
+        22,
+        24,
+        14,
+        9,
+        mode === "layout" ? "#a587ff" : "#e9c966",
+      );
       if (mode === "board") panel(4, 22, 24, 2, 10, "#292840");
     } else if (mode === "ops" || mode === "tests") {
       for (let j = 0; j < 5; j++)
@@ -456,6 +464,21 @@ export function prepare(canvas, make, dark) {
       c.globalAlpha = 1;
     }
     const tasks = [];
+    // One world-space clock for the plug, cable and display.
+    const robot = mix(-22, w + 22, clamp((u - 0.35) / 11.6)),
+      outlet = mid(3),
+      caught = robot > outlet - 18;
+    const pulled = robot > outlet + 26;
+    const repair = E(u, 9.25, 10.22);
+    const carrier = lead === 2 ? 3 : 2,
+      handles = [];
+    const arrival = variant.ending === 1 ? 4.95 : 4.05;
+    const press = 4.47,
+      blocked = arrival < press;
+    const gesture = pulse(u, 3, 3.7, 8.4, 9) * sin(4.5 * (u - 3));
+    const opsX = mix(seat(1), bar + 15, E(u, 3.85, 5.7) - E(u, 8, 10.51));
+    const opsY = mix(deskY, aisle, pulse(u, 3.52, 4.08, 10.32, 10.88));
+
     const target = mid(lead);
     const issue = 2 + (lead % 3);
     const err = name === "crash" && u > 1.18 && u < 7.58;
@@ -686,7 +709,7 @@ export function prepare(canvas, make, dark) {
         }
       }
       if (name === "cat" && chosen && u > 3.32 && u < 8.22) mode = "garble";
-      const success = variant.ending !== 1;
+
       if (name === "merge") {
         if (i === 2 || i === 4) {
           angle += (i === 2 ? -1 : 1) * pulse(u, 2, 3, 7, 8);
@@ -701,18 +724,26 @@ export function prepare(canvas, make, dark) {
       if (name === "friday") {
         if (i === 4) {
           mode =
-            u < 5 ? "progress" : u < 9 ? (success ? "done" : "error") : "code";
+            u < 0.6
+              ? "code"
+              : u < press
+                ? "progress"
+                : u < 9
+                  ? blocked
+                    ? "code"
+                    : "error"
+                  : "code";
           lift = pulse(u, 2, 4, 4.5, 5);
         }
         if (i === 1) {
-          visit(seat(4) - 16, 1.6, 4.3, 8.2, 12, 1.65);
-          lift = pulse(u, 3.6, 4.2, 7, 8);
-          jump = 11 * sin(PI * clamp((u - 3.5) / 0.83));
+          visit(seat(4) + 5, 1.6, arrival, 8.2, 12, 2.77, 9);
+          lift = pulse(u, arrival - 0.4, arrival, 6, 7);
+          jump = 8 * sin(PI * clamp((u - arrival + 0.75) / 0.75));
         }
         if (i === 6) angle += active * 1.6;
       }
       if (name === "regression") {
-        if (i === 5) {
+        if (i === 5 && u < 12.15) {
           const r = u % 6.12;
           visit(
             seat(0) + 26,
@@ -738,15 +769,20 @@ export function prepare(canvas, make, dark) {
       }
       if (name === "chairs") {
         if (i === 0 || i === 2) {
-          const q = pulse(u, 1, 5.9 + i * 0.16, 6.6, 10.6 - i * 0.26);
-          X += q * (seat(5) - x + 18 * (i ? 1 : -1));
-          Y += pulse(u, 0.3, 1.1, 10.6, 11.4) * (aisle - y - 9 * i);
+          const brake = i ? 6.55 : 5.48,
+            back = brake + 0.51;
+          const q = pulse(u, 1, brake, back, 10.75);
+          X += q * (seat(5) - x + (i ? 32 : -30));
+          const pushing = pulse(u, brake - 0.36, brake, back, back + 0.4);
+          bend = 0.26 * pushing;
+          walk = 0.72 * pushing;
+          stand = 0.28 * pushing;
+          Y += pulse(u, 0.3, 1.1, 10.75, 11.55) * (aisle - y - 9 * i);
           angle = mix(
             workYaw,
-            u < 6.45 ? 1.48 : 4.7,
-            pulse(u, 0.25, 1, 10.5, 11.4),
+            1.48 + 3.22 * E(u, brake - 0.25, back),
+            pulse(u, 0.25, 1, 10.7, 11.5),
           );
-          if (u > 6 && u < 7) angle = 1.48 + 3.22 * E(u, 6, 7);
         }
         if (i === 6) {
           stand = pulse(u, 5.2, 6.2, 10.6, 11.5);
@@ -755,9 +791,12 @@ export function prepare(canvas, make, dark) {
       }
       if (name === "offline") {
         if (u > 1.3 && u < 7.7) mode = "black";
-        angle +=
-          pulse(u, 1.6 + i * 0.16, 2.5 + i * 0.16, 8, 9) *
-          (i === 0 ? -1.25 : 2.22);
+
+        if (i !== 1) {
+          const yaw = Math.atan2(opsX - x, 2 * (opsY - y));
+          const delta = Math.atan2(sin(yaw - workYaw), cos(yaw - workYaw));
+          angle += pulse(u, 1.6 + i * 0.16, 2.5 + i * 0.16, 8, 9) * delta;
+        }
         if (i === 1) {
           visit(bar + 15, 3.4, 5.7, 8, 11, 4.6);
           lift = active;
@@ -766,20 +805,27 @@ export function prepare(canvas, make, dark) {
       if (name === "pixel") {
         if (i === 6) {
           visit(seat(0) + 35, 0.6, 3, 9, 12, 4.1);
-          lift = active * (0.55 + 0.45 * sin(u * 5));
+          lift = active * (0.55 + 0.45 * gesture);
         }
         if (i === 0) bend = active * (0.25 + 0.2 * sin(u * 5));
       }
       if (name === "vacuum") {
-        if (i === 3 && u > 7.5 && u < 11.8) {
+        if (i === 3 && pulled && repair < 1) {
           mode = "black";
-          angle += 2 * pulse(u, 7.5, 8, 10.8, 11.8);
-          jump = 9 * sin(PI * clamp((u - 7.5) / 0.6));
+          angle += 2 * pulse(u, 6.85, 7.4, 9.44, 10.18);
+          jump = 9 * sin(PI * clamp((u - 6.85) / 0.6));
         }
         if (i === 1) visit(seat(3) - 26, 7.7, 9, 10, 12, 1.3);
       }
       if (name === "birthday" && i !== lead) {
-        const rank = i < lead ? i : i - 1;
+        const rank =
+          i === carrier
+            ? 2
+            : [0, 1, 3, 4, 5][
+                [0, 1, 2, 3, 4, 5, 6]
+                  .filter((n) => n !== lead && n !== carrier)
+                  .indexOf(i)
+              ];
         visit(
           w * 0.5 + (rank - 2.5) * 50,
           0.2 + i * 0.14,
@@ -789,7 +835,8 @@ export function prepare(canvas, make, dark) {
           rank < 3 ? 1.3 : 4.9,
           5 * (rank % 2),
         );
-        jump = 12 * sin(PI * clamp((u - 5 - i * 0.1) / 0.64));
+        jump =
+          i === carrier ? 0 : 12 * sin(PI * clamp((u - 5 - i * 0.1) / 0.64));
         lift = active * 0.9;
       }
       if (mode === "code")
@@ -804,6 +851,7 @@ export function prepare(canvas, make, dark) {
         i,
         mode === "progress" ? (name === "pair" ? (u - 3.28) * 0.55 : u) : t,
         mode,
+        name === "pixel" && i === 0 ? round(gesture * 2) : 0,
       );
       c.globalAlpha = 1;
       if (late && chosen) glow(x + 12, y - 27, 34, "#ffb541");
@@ -835,11 +883,16 @@ export function prepare(canvas, make, dark) {
           : name === "coffee" && chosen && u > 4.86 && u < 5.29
             ? "reach"
             : "normal";
+      const prop =
+        (name === "birthday" && i === carrier) ||
+        (name === "regression" && i === 5) ||
+        (name === "friday" && i === 1);
       const rig = [
-        action,
+        prop ? "carry" : action,
         round(stand * 12),
         round(walk * 8),
         round((jump / 17) * 8),
+        prop ? "props" : "",
       ].join(":");
       tasks.push({
         depth: Y,
@@ -854,6 +907,13 @@ export function prepare(canvas, make, dark) {
             62,
             62,
           );
+          if (prop) {
+            const [a, b] = actor.grips.get(sprite).wrist;
+            handles[i] = [
+              2 * round(X / 2) - 30 + a,
+              2 * round((Y - jump) / 2) - 48 + b,
+            ];
+          }
           if (name === "sleep" && chosen && bend > 0.6)
             for (let j = 0; j < 3; j++) {
               const f = (t * 0.61 + j / 3) % 1,
@@ -927,55 +987,61 @@ export function prepare(canvas, make, dark) {
     if (name === "merge") {
       const k = E(u, 3, 6.7);
       for (const i of [2, 4]) {
-        const to = mix(mid(i), mid(3), k);
-        line(
-          mid(i),
-          deskY - 55,
-          to,
-          deskY - 68,
-          i === 2 ? "#ff9859" : "#86bcff",
-          3,
-        );
-        oval(to, deskY - 68, 5, 5, k === 1 ? "#55f2ad" : "#ff735c");
+        const x = seat(i) + 22,
+          to = mix(x, seat(3) + 22, k),
+          b = deskY - 42 - 21 * sin(PI * k);
+        line(x, deskY - 42, to, b, i === 2 ? "#ff9859" : "#86bcff", 2);
+        oval(to, b, 3, 3, k === 1 ? "#55f2ad" : "#ff735c");
       }
-    }
-    if (name === "pixel") {
-      box(mid(0) - 7, deskY - 47, 25, 14, "#192238");
-      box(mid(0) - 3 + 2 * round(sin(u * 5)), deskY - 44, 14, 7, "#76eeef");
     }
     if (name === "regression") {
-      const a =
-        seat(5) +
-        (seat(0) + 26 - seat(5)) * pulse(u % 6.12, 0.49, 2.25, 3.45, 5.51);
+      const [a, b] = handles[5];
       for (let j = 0; j < (u < 6 ? 1 : 2); j++) {
-        box(a - 9 + j * 9, aisle - 28, 8, 11, "#fff8cb");
-        box(a - 7 + j * 9, aisle - 26, 4, 3, "#fb504a");
+        box(a - 7 + j * 8, b - 4, 7, 10, "#fff8cb");
+        box(a - 5 + j * 8, b - 2, 4, 3, "#fb504a");
       }
     }
-    if (name === "vacuum") {
-      const a = mix(-18, w + 18, u / 15),
-        b = aisle - 5;
-      line(
-        mid(3),
-        deskY - 6,
-        min(mid(3) + 47, max(mid(3) - 18, a + 12)),
-        b,
-        "#201e33",
-        3,
+    if (name === "friday") {
+      const [a, b] = handles[1],
+        button = seat(4) + 15;
+      if (u > arrival - 0.4 && u < 7)
+        line(a, b, button, deskY - 16, blocked ? "#6debbb" : "#eb7b54", 2);
+      box(
+        button - 4,
+        deskY - 17,
+        8,
+        4,
+        u > press && !blocked ? "#ff584c" : "#79f8be",
       );
-      if (u > 7.5) box(mid(3) + 45, b - 2, 7, 5, "#fbd575");
+    }
+    if (name === "vacuum") {
+      const b = aisle - 5,
+        a = robot;
+      const plug = mix(outlet + 46, outlet - 9, repair),
+        height = mix(b, deskY - 6, repair);
+      const px = pulled ? plug : outlet - 9,
+        py = pulled ? height : deskY - 6;
+      const hook = caught ? min(outlet + 42, a + 9) : outlet - 9;
+      line(outlet + 30, deskY - 2, hook, b, "#201e33", 3);
+      line(hook, b, px, py, "#201e33", 3);
+      box(px - 4, py - 2, 7, 5, "#fbd575");
       oval(a, b, 17, 8, "#28263b");
       oval(a, b - 4, 16, 6, "#d4e5e0");
       box(a - 4, b - 7, 8, 4, "#289e89");
     }
     if (name === "birthday") {
       box(0, 0, w, h, "rgba(4,8,37," + 0.55 * pulse(u, 2, 3, 4.7, 5.1) + ")");
-      const a = mix(-25, w / 2, pulse(u, 0, 4, 8, 12));
-      box(a - 17, aisle - 13, 34, 13, "#bd536c");
-      box(a - 17, aisle - 14, 34, 5, "#fff8d8");
+
+      const [hx, hy] = handles[carrier],
+        table = E(u, 4.1, 4.95);
+      const a = mix(hx, mid(3), table),
+        b = mix(hy, deskY - 14, table);
+      box(a - 19, b, 38, 3, "#ffd494");
+      box(a - 15, b - 12, 30, 12, "#bd536c");
+      box(a - 15, b - 13, 30, 5, "#fff8d8");
       for (let i = -1; i <= 1; i++) {
-        box(a + 9 * i, aisle - 20, 3, 7, "#73ddff");
-        if (u < 7) oval(a + 9 * i, aisle - 23, 2, 3, "#ffcf53");
+        box(a + 9 * i, b - 19, 3, 7, "#73ddff");
+        if (u < 7) oval(a + 9 * i, b - 22, 2, 3, "#ffcf53");
       }
     }
     c.restore();

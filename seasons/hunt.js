@@ -1818,7 +1818,7 @@ export function prepare(canvas, make, dark) {
       violet = "#bd8aff";
     const k = variant.ending ?? 0;
     const rise = (a, b) => arc(unit(t, a, b));
-    const hit = 11.6 + k * 0.24;
+    const hit = name === "witch" ? 11.6 : 11.6 + k * 0.24;
     let x = w * (0.24 + 0.085 * sin(t * 1.5)),
       d = 1,
       z = 0,
@@ -1847,14 +1847,17 @@ export function prepare(canvas, make, dark) {
       const a = bx - 18;
       enemy(() => {
         model(1, bx, y, -1);
-        line(a, y, a, y - 55, "#cb924c", 4);
-        ball(a, y - 57, 6, violet);
+        const split = E(t, hit, hit + 0.49);
+        line(a, y, a, y - 34, "#cb924c", 4);
+        line(a, y - 34, a + 21 * split, y - 55 + 25 * split, "#cb924c", 4);
+        if (split < 1)
+          ball(a + 21 * split, y - 57 + 25 * split, 6 * (1 - split), violet);
         for (let j = 0; j < 4; j++) {
-          const start = 1.5 + j * 1.9,
+          const start = j === 3 ? hit - 1.6 : 1.5 + j * 1.9,
             f = unit(t, start, start + 2.6);
           if (f <= 0 || f >= 1) continue;
           const q = mix(bx - 25, x + 20, E(f, 0, 0.79)),
-            b = y + 22 * (1 - E(f, 0, 0.22));
+            b = y + 22 * (1 - E(f, 0, 0.22)) + 35 * E(t, hit, hit + 0.51);
           c.save();
           c.beginPath();
           c.rect(0, 0, w, y);
@@ -1876,6 +1879,7 @@ export function prepare(canvas, make, dark) {
       bx = a;
       by = y - 57;
       weapon = t > 10 ? "bow" : "blade";
+      projectile(t, hit - 0.72, hit, x + 13, y - 17, bx, by, violet, true);
     } else if (name === "spider") {
       bx = w * (0.63 + 0.13 * sin(t));
       by = 15 + E(t, 0, 2) * 46 + 11 * sin(t * 3);
@@ -1891,45 +1895,86 @@ export function prepare(canvas, make, dark) {
         oval(bx, by, 18, 14, "#170e29");
         oval(bx - 5, by - 5, 10, 7, "#502352");
         for (let j = -1; j < 2; j++) ball(bx + j * 6, by + 4, 2, red);
+
         for (let j = 0; j < 8; j++) {
-          const f = E(t, 3, 4 + j * 0.17) * (1 - E(t, 7, 7.4 + j * 0.12));
-          if (f)
-            line(
-              bx,
-              by,
-              mix(bx, x + 12 * sin(j), f),
-              mix(by, y - 4 - j * 4, f),
-              "#d0efff",
-            );
+          const cut = 7.15 + 0.055 * j,
+            tip = E(t, 3, 4 + j * 0.17),
+            snap = E(t, cut, cut + 0.47);
+          if (tip <= 0 || snap >= 1) continue;
+          const armY =
+            y - 4 - j * 4 - 26 * rise(7, 8.5) + 5 * pulse(t, 4, 5, 7, 8);
+          const ax = x + 11 * sin(j),
+            ay = armY;
+          line(
+            bx,
+            by,
+            mix(bx, ax, tip * (1 - snap)),
+            mix(by, ay, tip * (1 - snap)) - 17 * arc(snap),
+            "#d0efff",
+          );
+          if (snap > 0) line(ax, ay, ax - 14 * snap, ay + 10 * snap, cyan);
         }
       });
       duck = pulse(t, 4, 5, 7, 8);
       z = 26 * rise(7, 8.5);
-      slash(x, y - 29, 1, swing(t, 7.15, 0.85), cyan);
+      slash(x, y - z - 17, 1, swing(t, 7.15, 0.85), cyan);
       weapon = t > 9 ? "bow" : "blade";
+      projectile(t, hit - 0.58, hit, x + 13, y - 17, bx, by, cyan, true);
     } else if (name === "horseman") {
-      const f = clamp(t / 4 - floor(t / 4)),
-        s = t > 4 && t < 8 ? 1 : -1;
-      bx = mix(s < 0 ? w + 70 : -70, s < 0 ? -70 : w + 70, f);
-      by = y - 30;
-      if (t > 10) bx = mix(bx, w * 0.43, E(t, 10, 10.45));
-      if (t >= 12) bx = w * 0.43;
+      const side = t >= 4 && t < 8 ? 1 : -1;
+      const f = clamp((t % 4) / 4);
+      const brake = clamp((t - 9.75) / 1.32);
+      const from = w + 70 - ((w + 140) * 1.75) / 4;
+      bx =
+        t < 9.75
+          ? mix(side < 0 ? w + 70 : -70, side < 0 ? -70 : w + 70, f)
+          : from - (w + 140) * 0.33 * (brake - 0.5 * brake * brake);
+      const reel = E(t, 9.25, 9.75),
+        fall = E(t, 10.05, 11.02);
+      const ride = 1 - brake;
+      const b = y - 19 + 3 * sin(t * 15) * ride;
+      const riderX = bx - 51 * fall,
+        riderY = b - 12 - 24 * arc(fall) + 28 * fall;
       const leap = max(0, 1 - abs(bx - x) / max(80, w * 0.15));
-      z = 60 * leap;
+      z = 60 * leap * (1 - reel);
       d = bx > x ? 1 : -1;
       enemy(() => {
-        const b = y - 19 + 3 * sin(t * 15);
         shadow(bx, y, 0, 27);
         oval(bx, b, 24, 10, "#563346");
-        line(bx + s * 14, b, bx + s * 25, b - 20, "#784352", 11);
-        rect(bx + s * 26 - 9, b - 21, 23, 10, "#291833");
+        line(bx + side * 14, b, bx + side * 25, b - 20, "#784352", 11);
+        rect(bx + side * 26 - 9, b - 21, 23, 10, "#291833");
         for (let j of [-16, -11, 11, 16])
-          line(bx + j, b, bx + j + 10 * sin(t * 15 + j), y, "#20142d", 4);
-        rect(bx - 9, b - 28, 19, 24, "#242036");
-        rect(bx - 11, b - 24, 23, 5, red);
-        line(bx, b - 12, bx + s * 29, b - 38, amber, 3);
-        if (t > 10) line(x + 8, y - 18, bx, b - 18, cyan, 3);
+          line(
+            bx + j,
+            b,
+            bx + j + 10 * ride * sin(t * 15 + j),
+            y,
+            "#20142d",
+            4,
+          );
+        c.save();
+        c.translate(riderX, riderY);
+        c.rotate(-1.5 * fall);
+        rect(-9, -16, 19, 24, "#242036");
+        rect(-11, -12, 23, 5, red);
+        line(0, 0, side * 29, -26, amber, 3);
+        c.restore();
+        if (t > 9.25 && t < 11.55) {
+          const ex = mix(x + 9, riderX, reel),
+            ey = mix(y - 17, riderY, reel) - 26 * arc(reel);
+          for (let j = 0; j <= 32; j++)
+            oval(
+              mix(x + 9, ex, j / 32),
+              mix(y - 17, ey, j / 32) + 9 * arc(j / 32) * (1 - brake),
+              2,
+              1.6,
+              j % 2 ? cyan : amber,
+            );
+        }
+        dust(bx, t - 10.5, 1, amber);
       });
+      bx = riderX;
+      by = riderY;
     } else if (name === "witch") {
       bx = w * (0.7 + 0.17 * sin(t * 1.6));
       by = 39 + 13 * sin(3 * t);
@@ -1965,7 +2010,16 @@ export function prepare(canvas, make, dark) {
           39 + 13 * sin((b + 1.2) * 3),
           cyan,
         );
-        if (abs(t - b) < 0.52) oval(x + 16, y - 20, 5, 20, cyan);
+        const shield = pulse(t, b - 0.53, b - 0.08, b + 0.12, b + 0.56);
+        if (shield > 0) {
+          const kick = rise(b, b + 0.28);
+          duck = 0.33 * kick;
+          line(x + 6, y - 16, x + 16 - 6 * kick, y - 20, amber, 3);
+          c.save();
+          c.globalAlpha *= shield;
+          oval(x + 16 - 6 * kick, y - 20, 5, 20 * shield, cyan);
+          c.restore();
+        }
         contact(x + 16, y - 20, t - b, cyan);
       }
     } else if (name === "swamp") {
@@ -1976,11 +2030,24 @@ export function prepare(canvas, make, dark) {
         oval(bx, y - 8, 32, 24, "#234947");
         for (let s of [-10, 10]) ball(bx + s, y - 14, 4, shade);
         for (let j = 0; j < 5; j++) {
-          const a = 1 + j * 2,
-            k = rise(a, a + 2.2),
+          const a = [1, 2.7, 5.1, 6.65, 8.93][j],
+            k = rise(a, a + (j % 2 ? 1.55 : 2.05)),
             X = w * (0.22 + 0.48 * E(a + 1, 1, 11));
-          z = max(z, 54 * rise(a + 0.16, a + 1.92));
-          for (let i = 0; i < 13 * k; i++)
+          const ripple = unit(t, a - 0.57, a);
+          if (ripple > 0 && ripple < 1)
+            for (let i = 0; i < 18; i++)
+              oval(
+                X + 22 * ripple * cos(i * 0.35),
+                y + 5 * ripple * sin(i * 0.35),
+                2,
+                1,
+                cyan,
+              );
+          z = max(
+            z,
+            (j % 2 ? 37 : 52) * rise(a + 0.06, a + (j % 2 ? 1.51 : 1.97)),
+          );
+          for (let i = 0; i < (j % 2 ? 9 : 13) * k; i++)
             oval(
               X + sin(t * 5 + i * 0.3) * i,
               y - i * 3,
@@ -1991,6 +2058,9 @@ export function prepare(canvas, make, dark) {
           burst(X, y, (t - a) * 1.8, shade, 27);
         }
       });
+      seal(bx, y, pulse(t, 10.4, 11.25, hit, hit + 0.4), shade, t);
+      by = y - 10;
+      slash(bx - 25, by, 1, swing(t, hit - 0.25, 0.52), shade);
     } else if (name === "golem") {
       shade = amber;
       by = y - 39;
@@ -2004,36 +2074,71 @@ export function prepare(canvas, make, dark) {
         model(3, bx, y, -1, 1.72, 0.24 + 0.52 * abs(sin((t * PI) / 3)));
         ball(bx, by, 7, amber);
       });
-      x = mix(x, bx - 16, pulse(t, 9, 11.1, 12, 13));
-      z += 55 * pulse(t, 9.9, 11, 11.5, 12.6);
+
+      const step = pulse(t, 9.05, 10.17, hit, hit + 0.5),
+        cling = pulse(t, 10.22, 10.93, hit, hit + 0.42);
+      x = mix(x, bx - 43, step) + cling * 24;
+      z +=
+        step * 19 +
+        cling * 31 +
+        12 * rise(9.42, 10.16) +
+        6 * rise(10.24, 10.95);
+      if (step > 0) line(bx - 12, y - 30, bx - 46, y - 17, "#82798e", 7 * step);
+      if (cling > 0) line(x + 6, y - z - 15, bx - 9, y - 56, "#d69d63", 3);
+      if (t > hit - 0.34 && t < hit + 0.2)
+        line(x + 9, y - z - 18, bx, by, amber, 4);
+      slash(bx - 17, by, 1, swing(t, hit - 0.23, 0.5), amber);
     } else if (name === "pack") {
       shade = cyan;
       for (let j = 0; j < 3; j++) {
-        const a = 1 + j * 3.1,
-          s = j === 1 ? -1 : 1;
-        const q = mix(s === 1 ? w + 50 : -50, x + s * 35, E(t, a, a + 1.9));
-        if (t >= a && t < a + 3.1) d = s;
-        if (t < a + 3.1)
-          enemy(() => {
-            if (t > a) seal(x + s * 35, y, 0.85, cyan, t, 6);
-            model(2, q, y - 29 * rise(a + 0.9, a + 1.95), -s, 1.12, 0.52);
-            burst(q, y - 14, (t - a - 1.86) * 0.92, cyan, 51);
-            slash(x, y - 19, s, swing(t, a + 1.72, 0.62), amber);
-          });
+        const start = [1, 2.86, 5.1][j],
+          strike = [3.9, 6.48, hit][j],
+          side = j === 1 ? -1 : 1;
+        if (t < start || t > strike + 0.55) continue;
+        const approach = E(t, start, strike - 1.2),
+          leap = rise(strike - 1.2, strike);
+        const q =
+          mix(side === 1 ? w + 50 : -50, x + side * 70, approach) -
+          side * 41 * E(t, strike - 1.2, strike);
+        const base = y - (j === 1 ? 10 : 0);
+        if (t > strike - 1.5) d = side;
+        seal(
+          q,
+          base,
+          pulse(t, strike - 1, strike - 0.24, strike, strike + 0.45),
+          cyan,
+          t,
+          6,
+        );
+        c.save();
+        c.globalAlpha *= 1 - E(t, strike, strike + 0.55);
+        model(2, q, base - 29 * leap, -side, 1.12, 0.52);
+        c.restore();
+        slash(x, y - 19, side, swing(t, strike - 0.24, 0.51), amber);
+        if (j < 2) burst(q, base - 14, (t - strike) * 1.6, cyan, 36);
+        else {
+          bx = q;
+          by = base - 17;
+        }
       }
-      bx = x + 35;
-      by = y - 17;
     } else {
       const flip = pulse(t, 3, 3.3, 6, 6.3);
-      x += flip * w * 0.2;
+      x += flip * w * 0.12;
       bx = mix(w * 0.7, w * 0.13, flip);
-      d = bx > x ? 1 : -1;
+      d = 1 - 2 * pulse(t, 3.2, 3.6, 6.2, 6.6);
       by = y - 25 - 28 * pulse(t, 6.2, 7.6, 10, 11);
       enemy(() => {
+        const mist = max(
+          pulse(t, 2.7, 3, 3.3, 3.75),
+          pulse(t, 5.7, 6, 6.3, 6.75),
+        );
+        c.save();
+        c.globalAlpha *= 1 - mist;
         const scale = 1 + 1.05 * pulse(t, 6.3, 7, 10, 11);
         wings(bx, by, t, scale);
         model(1, bx, by + 23, -d, 1.16);
         for (let j = -1; j <= 1; j++) rect(bx + j * 6, by - 32, 4, 9, amber);
+        c.restore();
         for (let i = 0; i < 12; i++)
           bat(
             bx + 55 * sin(t * 4 + i),
@@ -2044,21 +2149,20 @@ export function prepare(canvas, make, dark) {
           );
       });
       c.save();
-      c.globalAlpha *= E(t, 10, 13) * 0.45;
+      c.globalAlpha *= E(t, hit - 0.36, hit + 1.15) * 0.54;
       rect(0, 0, w, h, "#ffd28d");
       c.restore();
       weapon = "lantern";
       shade = amber;
     }
     hunter(x, y, d, t, t * 9, 0.7, duck, weapon, z);
-    if (t >= hit - 1 && t <= hit) {
-      const f = t - hit + 1;
-      ball(
-        mix(x + d * 10, bx, f),
-        mix(y - z - 17, by, f) - 14 * arc(f),
-        4,
-        shade,
-      );
+    if (name === "king" && t > hit - 0.6) {
+      const light = pulse(t, hit - 0.6, hit, hit + 0.23, hit + 0.85);
+      c.save();
+      c.globalAlpha *= light;
+      line(x + 14, y - 20, bx, by, "#ffeda1", 5);
+      glow(bx, by, 40, amber);
+      c.restore();
     }
     burst(bx, by, (t - hit) / 1.2, shade, variant.rare ? 92 : 55);
     if (variant.rare) flock(bx, by, -1, t, 1);

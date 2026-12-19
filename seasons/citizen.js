@@ -17,6 +17,8 @@ export function citizen(B, id, pose, mode, arms, g, k) {
   const flight = action === "float" || action === "wave";
   const suited = flight || action === "pilot";
   let gripPoint, boot;
+  // Opt in only for scenes that attach props to this pose.
+  const sockets = reflection === "props";
   const stand = Number(q) / 12,
     walk = Number(stride) / 8,
     jump = flight ? 0 : Number(air) / 8;
@@ -79,7 +81,7 @@ export function citizen(B, id, pose, mode, arms, g, k) {
         mix(3.9, 0.45, stand) + d * g * 1.17 * walk + jump * 1.5,
         hip - stand * 2.42 + 0.34 * lift,
       ];
-    if (flight && d === -1) boot = ankle;
+    if ((flight || sockets) && d === -1) boot = ankle;
     bone([d * 1.54, 0, hip], knee, 2.52, suited ? "acbaca" : "424d6b");
     bone(knee, ankle, 2.4, suited ? "d4dfeb" : "30394e");
     B(d * 1.54, forward + 0.66, lift, 2.74, 4, 1, "efe4d4");
@@ -140,7 +142,16 @@ export function citizen(B, id, pose, mode, arms, g, k) {
         target = [d * 3.1, 2.4 + 5.5 * arms, 7.1 + 5.5 * arms];
       else target = [d * (4.4 + 0.8 * g), -2 + 1.6 * k, 7.6 + 1.3 * g];
     }
+    if (action === "throw")
+      target = [
+        d * 3,
+        5.7 * cos(arms * 2.7),
+        shoulderZ + 5.6 * sin(arms * 2.7),
+      ];
+    if (action === "carry") target = [d * 3.4, 6.6, 10.6 + arms * 3];
+    if (action === "signal") target = [d * 4.2, 3.8, 9 + arms * 8];
     const wrist = target.map((n, i) => mix(typing[i], n, stand));
+    if (sockets && d === 1) gripPoint = wrist;
     // Solve the elbow on the perpendicular bisector, with the bend outward and down.
     const delta = wrist.map((n, i) => n - shoulder[i]);
     const len = Math.hypot(...delta),
@@ -262,4 +273,6 @@ export function citizen(B, id, pose, mode, arms, g, k) {
     top(0, 0.1, 19.8, 7.4, 6.6, 1.7, "6398df");
     top(0, 4.5, 18, 8, 3.7, 0.67, "79a3d8");
   }
+  if (sockets)
+    return { wrist: gripPoint, boot, visor: [0, headY, headZ + 7.5] };
 }
